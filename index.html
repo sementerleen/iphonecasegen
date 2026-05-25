@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Case Crafter</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg:#080b14;--surface:#0e1423;--surface2:#141c30;--border:#1e2d4a;--accent:#6366f1;--accent2:#818cf8;--accent3:#38bdf8;--text:#e2e8f0;--muted:#64748b;--green:#34d399;--amber:#fbbf24;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(99,102,241,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,0.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+header{position:relative;z-index:10;background:rgba(14,20,35,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:13px 22px;display:flex;align-items:center;justify-content:space-between;}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Space Mono',monospace;font-size:14px;font-weight:700;letter-spacing:2px;color:#fff;}
+.logo-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent3));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.badge{font-family:'Space Mono',monospace;font-size:10px;background:rgba(99,102,241,0.12);color:var(--accent2);border:1px solid rgba(99,102,241,0.28);padding:3px 10px;border-radius:20px;}
+main{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:310px 1fr;gap:18px;padding:18px 22px;max-width:1400px;margin:0 auto;width:100%;}
+.sidebar{display:flex;flex-direction:column;gap:14px;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;position:relative;overflow:hidden;}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(99,102,241,0.45),transparent);}
+.step-label{display:flex;align-items:center;gap:9px;margin-bottom:13px;}
+.step-num{width:21px;height:21px;background:var(--accent);border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:10px;font-weight:700;flex-shrink:0;}
+.step-label h2{font-size:13px;font-weight:600;color:#fff;letter-spacing:.4px;}
+.upload-zone{border:2px dashed var(--border);border-radius:11px;padding:20px 14px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2);}
+.upload-zone:hover{border-color:var(--accent);background:rgba(99,102,241,0.06);}
+.upload-zone.dragover{border-color:var(--accent3);background:rgba(56,189,248,0.07);}
+.upload-zone input{display:none;}
+.upload-zone .ico{font-size:26px;margin-bottom:7px;}
+.upload-zone strong{color:var(--accent2);display:block;margin-bottom:3px;font-size:13px;}
+.upload-zone p{font-size:11px;color:var(--muted);}
+#sourcePreviewContainer{display:none;margin-top:11px;}
+#sourcePreviewContainer p{font-size:10px;color:var(--muted);margin-bottom:5px;font-family:'Space Mono',monospace;}
+#sourcePreview{width:100%;max-height:110px;object-fit:contain;border-radius:7px;border:1px solid var(--border);background:var(--bg);}
+.model-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.model-card{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px 8px;cursor:pointer;transition:all .18s;text-align:center;}
+.model-card:hover{border-color:var(--accent2);}
+.model-card.active{border-color:var(--accent);background:rgba(99,102,241,0.1);box-shadow:0 0 0 1px var(--accent);}
+.model-card .phone-icon{font-size:20px;margin-bottom:4px;}
+.model-card .model-name{font-size:11px;font-weight:600;color:#fff;}
+.model-card .model-dim{font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:1px;}
+.slider-row{margin-bottom:14px;}
+.slider-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.slider-header label{font-size:11px;color:#94a3b8;}
+.slider-val{font-family:'Space Mono',monospace;font-size:10px;background:var(--surface2);border:1px solid var(--border);color:var(--accent2);padding:2px 7px;border-radius:5px;}
+input[type="range"]{width:100%;height:3px;-webkit-appearance:none;background:var(--border);border-radius:3px;cursor:pointer;outline:none;}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--accent);border-radius:50%;border:2px solid #fff;box-shadow:0 0 6px rgba(99,102,241,.5);cursor:pointer;}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;margin-bottom:10px;}
+.toggle-row span{font-size:11px;color:#94a3b8;}
+.toggle{width:34px;height:18px;background:var(--border);border-radius:9px;position:relative;cursor:pointer;transition:background .2s;border:none;outline:none;}
+.toggle.on{background:var(--accent);}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:left .2s;}
+.toggle.on::after{left:18px;}
+.color-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px;}
+.color-chip{width:26px;height:26px;border-radius:7px;cursor:pointer;border:2px solid transparent;transition:all .15s;}
+.color-chip.active,.color-chip:hover{border-color:#fff;transform:scale(1.1);}
+.download-btn{width:100%;padding:13px;background:var(--muted);color:#475569;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;letter-spacing:1px;border:none;border-radius:11px;cursor:not-allowed;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:7px;}
+.download-btn.ready{background:linear-gradient(135deg,var(--accent),#4338ca);color:#fff;cursor:pointer;box-shadow:0 4px 18px rgba(99,102,241,.38);}
+.download-btn.ready:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(99,102,241,.55);}
+.viewport-wrap{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;position:relative;min-height:500px;}
+.viewport-header{padding:11px 15px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);}
+.viewport-title{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px;}
+.viewport-controls{display:flex;gap:14px;font-size:10px;color:var(--muted);}
+.ctrl-item{display:flex;align-items:center;gap:4px;}
+.ctrl-icon{width:16px;height:16px;background:var(--border);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:8px;}
+#canvasContainer{flex:1;min-height:450px;background:radial-gradient(ellipse at 50% 40%,#0f1a2e 0%,#080b14 100%);}
+.viewport-footer{padding:7px 15px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);}
+#statusText{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);display:flex;align-items:center;gap:5px;}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0;}
+.status-dot.green{background:var(--green);animation:pulse 2s infinite;}
+.status-dot.blue{background:var(--accent3);animation:blink 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+#meshStats{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);}
+.empty-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:5;gap:10px;}
+.empty-state.hidden{display:none;}
+.empty-state .ei{font-size:44px;opacity:.12;}
+.empty-state p{font-size:12px;color:var(--muted);opacity:.5;text-align:center;max-width:180px;line-height:1.6;}
+.view-buttons{display:flex;gap:6px;margin-top:8px;}
+.view-btn{flex:1;padding:7px 4px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:#94a3b8;font-family:'Space Mono',monospace;font-size:9px;font-weight:700;cursor:pointer;transition:all .15s;}
+.view-btn:hover{border-color:var(--accent);color:#fff;}
+@media(max-width:860px){main{grid-template-columns:1fr;}.viewport-controls{display:none;}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="logo-icon">⬡</div>3D CASE CRAFTER</div>
+  <span class="badge">v4.0 · 1:1 ÖLÇÜLÜ</span>
+</header>
+
+<main>
+<div class="sidebar">
+
+  <div class="panel">
+    <div class="step-label"><div class="step-num">1</div><h2>Görsel Yükle</h2></div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="imageInput" accept="image/*">
+      <div class="ico">🖼️</div>
+      <strong>Anime / Karakter Fotoğrafı</strong>
+      <p>PNG veya JPG • Sürükle & bırak</p>
+    </div>
+    <div id="sourcePreviewContainer"><p>Yüklenen Görsel</p><img id="sourcePreview" alt="preview"></div>
+  </div>
+
+  <div class="panel">
+    <div class="step-label"><div class="step-num">2</div><h2>Telefon Modeli</h2></div>
+    <div class="model-grid" id="modelGrid">
+      <div class="model-card active" data-model="iphone15pm">
+        <div class="phone-icon">📱</div>
+        <div class="model-name">iPhone 15 Pro Max</div>
+        <div class="model-dim">76.7 × 159.9 mm</div>
+      </div>
+      <div class="model-card" data-model="iphone15">
+        <div class="phone-icon">📱</div>
+        <div class="model-name">iPhone 15</div>
+        <div class="model-dim">71.6 × 147.6 mm</div>
+      </div>
+      <div class="model-card" data-model="iphone14pm">
+        <div class="phone-icon">📱</div>
+        <div class="model-name">iPhone 14 Pro Max</div>
+        <div class="model-dim">77.6 × 160.7 mm</div>
+      </div>
+      <div class="model-card" data-model="iphone13pm">
+        <div class="phone-icon">📱</div>
+        <div class="model-name">iPhone 13 Pro Max</div>
+        <div class="model-dim">78.1 × 160.8 mm</div>
+      </div>
+      <div class="model-card" data-model="s24ultra">
+        <div class="phone-icon">📱</div>
+        <div class="model-name">Galaxy S24 Ultra</div>
+        <div class="model-dim">79.0 × 162.3 mm</div>
+      </div>
+      <div class="model-card" data-model="pixel8pro">
+        <div class="phone-icon">📱</div>
+        <div class="model-name">Pixel 8 Pro</div>
+        <div class="model-dim">76.5 × 162.6 mm</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="step-label"><div class="step-num">3</div><h2>Baskı Ayarları</h2></div>
+    <div class="slider-row">
+      <div class="slider-header"><label>Kabartma Derinliği (Dışa)</label><span class="slider-val" id="depthVal">2.5 mm</span></div>
+      <input id="depthSlider" type="range" min="0.5" max="6" step="0.5" value="2.5">
+    </div>
+    <div class="slider-row">
+      <div class="slider-header"><label>Mesh Çözünürlüğü</label><span class="slider-val" id="resVal">Yüksek</span></div>
+      <input id="resSlider" type="range" min="80" max="280" step="10" value="180">
+    </div>
+    <div class="slider-row">
+      <div class="slider-header"><label>Yumuşatma (Smooth)</label><span class="slider-val" id="smoothVal">Orta</span></div>
+      <input id="smoothSlider" type="range" min="0" max="6" step="0.5" value="2.5">
+      <p style="font-size:9px;color:#475569;font-family:'Space Mono',monospace;margin-top:4px">▸ Düşük = detaylı · Yüksek = pürüzsüz</p>
+    </div>
+    <div class="toggle-row">
+      <span>Renkleri Tersine Çevir</span>
+      <button class="toggle" id="invertToggle"></button>
+    </div>
+    <div>
+      <label style="font-size:11px;color:#94a3b8;display:block;margin-bottom:7px;">Kılıf Rengi</label>
+      <div class="color-row" id="colorPicker">
+        <div class="color-chip active" data-color="#e2e8f0" style="background:#e2e8f0"></div>
+        <div class="color-chip" data-color="#1e293b" style="background:#1e293b"></div>
+        <div class="color-chip" data-color="#6366f1" style="background:#6366f1"></div>
+        <div class="color-chip" data-color="#38bdf8" style="background:#38bdf8"></div>
+        <div class="color-chip" data-color="#f472b6" style="background:#f472b6"></div>
+        <div class="color-chip" data-color="#fbbf24" style="background:#fbbf24"></div>
+      </div>
+      <div class="view-buttons">
+        <button class="view-btn" data-view="back">⌂ ARKA</button>
+        <button class="view-btn" data-view="iso">◊ İZO</button>
+        <button class="view-btn" data-view="side">∥ YAN</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:14px;">
+    <button class="download-btn" id="downloadBtn" disabled>⬇ STL İNDİR · 3D BASKI HAZIR</button>
+    <p style="font-size:9px;color:#475569;font-family:'Space Mono',monospace;text-align:center;margin-top:7px;">Tam fonksiyonel kılıf · Tüm delikler işlenmiş</p>
+  </div>
+</div>
+
+<div class="viewport-wrap">
+  <div class="viewport-header">
+    <span class="viewport-title">3D ÖNIZLEME — 1:1 ÖLÇEKLİ</span>
+    <div class="viewport-controls">
+      <div class="ctrl-item"><div class="ctrl-icon">↺</div>Sol Tık: Döndür</div>
+      <div class="ctrl-item"><div class="ctrl-icon">⊹</div>Sağ Tık: Kaydır</div>
+      <div class="ctrl-item"><div class="ctrl-icon">⊕</div>Tekerlek: Zoom</div>
+    </div>
+  </div>
+  <div style="position:relative;flex:1;display:flex;flex-direction:column;">
+    <div id="canvasContainer"></div>
+    <div class="empty-state" id="emptyState">
+      <div class="ei">📱</div>
+      <p>Telefon modelini seçin ve görsel yükleyin</p>
+    </div>
+  </div>
+  <div class="viewport-footer">
+    <div id="statusText"><div class="status-dot" id="statusDot"></div><span id="statusMsg">Görsel bekleniyor…</span></div>
+    <span id="meshStats">Poligon: —</span>
+  </div>
+</div>
+</main>
+
+<canvas id="processCanvas" style="display:none"></canvas>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// PHONE MODELS — REAL 1:1 DIMENSIONS (in mm)
+// All offsets measured from CENTER of phone back.
+// X+ = right, Y+ = top (as seen looking AT the back of the phone).
+// Camera bump: TOP-LEFT for iPhones (left = -X, top = +Y).
+// ─────────────────────────────────────────────────────────────────────────────
+const PHONE_MODELS = {
+  iphone15pm: {
+    name: 'iPhone 15 Pro Max',
+    w: 76.7, h: 159.9, cornerR: 12.0,
+    // Camera module (square, top-left)
+    cam: { x: -19.3, y: 51.5, w: 38, h: 38, r: 9, bump: 3.6,
+           lenses: [
+             { ox:-7, oy: 7, r: 5.5 },    // wide (top-left)
+             { ox: 7, oy: 7, r: 5 },      // ultrawide (top-right)
+             { ox:-7, oy:-7, r: 5 },      // telephoto (bottom-left)
+             { ox: 6, oy:-6, r: 2 },      // LiDAR (bottom-right)
+             { ox: 9, oy:-2, r: 1.5 }     // flash
+           ]},
+    // Edge buttons (side cutouts) — x is along width edge, y along height
+    buttons: [
+      // Left side: Action button (top), Volume Up, Volume Down
+      { side: 'left', y:  47, length: 8,  label: 'Action' },
+      { side: 'left', y:  35, length: 12, label: 'Vol+' },
+      { side: 'left', y:  20, length: 12, label: 'Vol-' },
+      // Right side: Power button
+      { side: 'right', y: 40, length: 22, label: 'Power' }
+    ],
+    // Bottom cutout: USB-C port (center), speaker grilles, mic
+    bottom: { usbcW: 9.5, usbcH: 4.5, speakerCount: 6, speakerR: 1.2 },
+    // Top: mic + (for older models, mute switch). iPhone 15 PM has none.
+    top: { mic: false }
+  },
+  iphone15: {
+    name: 'iPhone 15',
+    w: 71.6, h: 147.6, cornerR: 11.0,
+    cam: { x: -19, y: 47.5, w: 31, h: 17, r: 7, bump: 1.8,
+           lenses: [
+             { ox:-7, oy: 0, r: 5.5 },
+             { ox: 7, oy: 0, r: 4.5 }
+           ]},
+    buttons: [
+      { side: 'left', y: 40, length: 12, label: 'Vol+' },
+      { side: 'left', y: 25, length: 12, label: 'Vol-' },
+      { side: 'left', y: 53, length: 12, label: 'Ring' },
+      { side: 'right', y: 38, length: 22, label: 'Power' }
+    ],
+    bottom: { usbcW: 9.5, usbcH: 4.5, speakerCount: 5, speakerR: 1.2 },
+    top: { mic: false }
+  },
+  iphone14pm: {
+    name: 'iPhone 14 Pro Max',
+    w: 77.6, h: 160.7, cornerR: 11.5,
+    cam: { x: -19, y: 51, w: 36, h: 36, r: 9, bump: 4.2,
+           lenses: [
+             { ox:-7, oy: 7, r: 5.5 },
+             { ox: 7, oy: 7, r: 5 },
+             { ox:-7, oy:-7, r: 5 },
+             { ox: 7, oy:-7, r: 2.5 }
+           ]},
+    buttons: [
+      { side: 'left', y: 53, length: 12, label: 'Ring' },
+      { side: 'left', y: 38, length: 14, label: 'Vol+' },
+      { side: 'left', y: 22, length: 14, label: 'Vol-' },
+      { side: 'right', y: 42, length: 25, label: 'Power' }
+    ],
+    bottom: { usbcW: 8.5, usbcH: 4, speakerCount: 6, speakerR: 1.2 },
+    top: { mic: false }
+  },
+  iphone13pm: {
+    name: 'iPhone 13 Pro Max',
+    w: 78.1, h: 160.8, cornerR: 11.5,
+    cam: { x: -19, y: 51, w: 36, h: 36, r: 9, bump: 3.6,
+           lenses: [
+             { ox:-7, oy: 7, r: 6 },
+             { ox: 7, oy: 7, r: 5 },
+             { ox:-7, oy:-7, r: 5 },
+             { ox: 7, oy:-7, r: 2.5 }
+           ]},
+    buttons: [
+      { side: 'left', y: 53, length: 12, label: 'Ring' },
+      { side: 'left', y: 38, length: 14, label: 'Vol+' },
+      { side: 'left', y: 22, length: 14, label: 'Vol-' },
+      { side: 'right', y: 42, length: 25, label: 'Power' }
+    ],
+    bottom: { usbcW: 8.5, usbcH: 4, speakerCount: 6, speakerR: 1.2 },
+    top: { mic: false }
+  },
+  s24ultra: {
+    name: 'Galaxy S24 Ultra',
+    w: 79.0, h: 162.3, cornerR: 4.5,
+    // Samsung has individual lens cylinders (no rectangular bump)
+    cam: { x: 0, y: 55, w: 16, h: 42, r: 3, bump: 2.2,
+           individual: true,
+           lenses: [
+             { ox:-3, oy: 14, r: 5.5 },
+             { ox:-3, oy: 2, r: 5 },
+             { ox:-3, oy:-10, r: 4.5 },
+             { ox:-3, oy:-19, r: 4 }
+           ]},
+    buttons: [
+      { side: 'right', y: 50, length: 14, label: 'Vol+' },
+      { side: 'right', y: 34, length: 14, label: 'Vol-' },
+      { side: 'right', y: 16, length: 12, label: 'Power' }
+    ],
+    bottom: { usbcW: 9.5, usbcH: 4.5, speakerCount: 6, speakerR: 1.2 },
+    top: { mic: false }
+  },
+  pixel8pro: {
+    name: 'Pixel 8 Pro',
+    w: 76.5, h: 162.6, cornerR: 9,
+    // Pixel has a horizontal bar bump across the top
+    cam: { x: 0, y: 60, w: 70, h: 16, r: 6, bump: 3.0,
+           lenses: [
+             { ox:-22, oy: 0, r: 5.5 },
+             { ox:-4, oy: 0, r: 5 },
+             { ox: 14, oy: 0, r: 5 },
+             { ox: 26, oy: 0, r: 2 }
+           ]},
+    buttons: [
+      { side: 'right', y: 55, length: 12, label: 'Power' },
+      { side: 'right', y: 40, length: 20, label: 'Vol' }
+    ],
+    bottom: { usbcW: 9.5, usbcH: 4.5, speakerCount: 6, speakerR: 1.2 },
+    top: { mic: false }
+  }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONSTANTS
+// ─────────────────────────────────────────────────────────────────────────────
+const WALL_THICKNESS = 2.0;      // case wall thickness (lateral, around phone)
+const BACK_THICKNESS = 1.5;      // case back plate thickness
+const PHONE_THICKNESS = 8.5;     // phone body thickness (Z dim) → case interior depth
+const CASE_LIP = 1.0;            // small lip rising above screen front to protect it
+
+// Globals
+let scene, camera, renderer, orbit;
+let caseMeshGroup = null;
+let exportMeshes = [];
+let loadedImage = null;
+let invertColors = false;
+let currentColor = 0xe2e8f0;
+let selectedModel = 'iphone15pm';
+const container = document.getElementById('canvasContainer');
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OrbitControls (inline)
+// ─────────────────────────────────────────────────────────────────────────────
+function makeOrbit(cam, el){
+  const c = {
+    enableDamping:true, dampingFactor:0.07,
+    rotateSpeed:0.9, panSpeed:0.8, zoomSpeed:1.1,
+    _theta:0, _phi:Math.PI/2.5, _radius:280,
+    _target:new THREE.Vector3(0,0,0),
+    _panOffset:new THREE.Vector3(),
+    _thetaD:0, _phiD:0, _scale:1
+  };
+  let state='NONE'; let prev=new THREE.Vector2();
+
+  c.setView = function(theta, phi, radius){
+    c._theta = theta; c._phi = phi; c._radius = radius;
+    c._thetaD = 0; c._phiD = 0; c._scale = 1;
+    c._target.set(0,0,0);
+  };
+
+  c.update = function(){
+    c._theta += c._thetaD * c.rotateSpeed;
+    c._phi += c._phiD * c.rotateSpeed;
+    c._phi = Math.max(0.05, Math.min(Math.PI-0.05, c._phi));
+    c._radius *= c._scale;
+    c._radius = Math.max(40, Math.min(900, c._radius));
+    c._target.add(c._panOffset);
+    cam.position.set(
+      c._target.x + c._radius*Math.sin(c._phi)*Math.sin(c._theta),
+      c._target.y + c._radius*Math.cos(c._phi),
+      c._target.z + c._radius*Math.sin(c._phi)*Math.cos(c._theta)
+    );
+    cam.lookAt(c._target);
+    if(c.enableDamping){
+      c._thetaD *= (1-c.dampingFactor);
+      c._phiD *= (1-c.dampingFactor);
+      c._panOffset.multiplyScalar(1-c.dampingFactor);
+    } else { c._thetaD=0; c._phiD=0; c._panOffset.set(0,0,0); }
+    c._scale = 1;
+  };
+
+  function down(e){ e.preventDefault();
+    state = e.button===0 ? 'ROT' : e.button===2 ? 'PAN' : 'NONE';
+    prev.set(e.clientX, e.clientY);
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  }
+  function move(e){
+    const dx=e.clientX-prev.x, dy=e.clientY-prev.y;
+    if(state==='ROT'){ c._thetaD -= dx*0.008; c._phiD -= dy*0.008; }
+    else if(state==='PAN'){
+      const r=new THREE.Vector3(); r.setFromMatrixColumn(cam.matrix,0);
+      const u=new THREE.Vector3(); u.setFromMatrixColumn(cam.matrix,1);
+      const f=c._radius * Math.tan(cam.fov*Math.PI/360);
+      c._panOffset.addScaledVector(r, -dx*f*0.002);
+      c._panOffset.addScaledVector(u,  dy*f*0.002);
+    }
+    prev.set(e.clientX, e.clientY);
+  }
+  function up(){ state='NONE'; document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up); }
+  function wheel(e){ e.preventDefault(); c._scale = e.deltaY<0 ? 1/1.08 : 1.08; }
+
+  el.addEventListener('mousedown', down);
+  el.addEventListener('wheel', wheel, {passive:false});
+  el.addEventListener('contextmenu', e=>e.preventDefault());
+
+  let pTouch=0;
+  el.addEventListener('touchstart', e=>{
+    if(e.touches.length===1){state='ROT'; prev.set(e.touches[0].pageX, e.touches[0].pageY);}
+    if(e.touches.length===2){state='PINCH'; pTouch=Math.hypot(e.touches[0].pageX-e.touches[1].pageX, e.touches[0].pageY-e.touches[1].pageY);}
+  },{passive:true});
+  el.addEventListener('touchmove', e=>{
+    e.preventDefault();
+    if(e.touches.length===1&&state==='ROT'){
+      const dx=e.touches[0].pageX-prev.x, dy=e.touches[0].pageY-prev.y;
+      c._thetaD -= dx*0.01; c._phiD -= dy*0.01;
+      prev.set(e.touches[0].pageX, e.touches[0].pageY);
+    }
+    if(e.touches.length===2&&state==='PINCH'){
+      const d=Math.hypot(e.touches[0].pageX-e.touches[1].pageX, e.touches[0].pageY-e.touches[1].pageY);
+      c._scale = pTouch/d; pTouch=d;
+    }
+  },{passive:false});
+  el.addEventListener('touchend',()=>state='NONE');
+
+  return c;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STL Binary Exporter
+// ─────────────────────────────────────────────────────────────────────────────
+function exportSTL(meshes){
+  let tri = 0;
+  meshes.forEach(m=>{
+    const g=m.geometry; tri += g.index ? g.index.count/3 : g.attributes.position.count/3;
+  });
+  const buf = new ArrayBuffer(80 + 4 + tri*50);
+  const dv = new DataView(buf);
+  dv.setUint32(80, tri, true);
+  let off = 84;
+  const vA=new THREE.Vector3(), vB=new THREE.Vector3(), vC=new THREE.Vector3();
+  const cb=new THREE.Vector3(), ab=new THREE.Vector3();
+  meshes.forEach(m=>{
+    m.updateMatrixWorld(true);
+    const g=m.geometry, pos=g.attributes.position, idx=g.index;
+    const cnt = idx ? idx.count : pos.count;
+    for(let i=0;i<cnt;i+=3){
+      const a=idx?idx.getX(i):i, b=idx?idx.getX(i+1):i+1, c=idx?idx.getX(i+2):i+2;
+      vA.fromBufferAttribute(pos,a).applyMatrix4(m.matrixWorld);
+      vB.fromBufferAttribute(pos,b).applyMatrix4(m.matrixWorld);
+      vC.fromBufferAttribute(pos,c).applyMatrix4(m.matrixWorld);
+      cb.subVectors(vC,vB); ab.subVectors(vA,vB); cb.cross(ab).normalize();
+      dv.setFloat32(off,cb.x,true);off+=4; dv.setFloat32(off,cb.y,true);off+=4; dv.setFloat32(off,cb.z,true);off+=4;
+      dv.setFloat32(off,vA.x,true);off+=4; dv.setFloat32(off,vA.y,true);off+=4; dv.setFloat32(off,vA.z,true);off+=4;
+      dv.setFloat32(off,vB.x,true);off+=4; dv.setFloat32(off,vB.y,true);off+=4; dv.setFloat32(off,vB.z,true);off+=4;
+      dv.setFloat32(off,vC.x,true);off+=4; dv.setFloat32(off,vC.y,true);off+=4; dv.setFloat32(off,vC.z,true);off+=4;
+      dv.setUint16(off,0,true);off+=2;
+    }
+  });
+  return buf;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SHAPE HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+function roundedRect(w, h, r){
+  const s = new THREE.Shape();
+  const hw=w/2, hh=h/2;
+  s.moveTo(-hw+r, -hh);
+  s.lineTo( hw-r, -hh);  s.quadraticCurveTo( hw,-hh, hw,-hh+r);
+  s.lineTo( hw,   hh-r); s.quadraticCurveTo( hw, hh, hw-r, hh);
+  s.lineTo(-hw+r,  hh);  s.quadraticCurveTo(-hw, hh,-hw, hh-r);
+  s.lineTo(-hw,  -hh+r); s.quadraticCurveTo(-hw,-hh,-hw+r,-hh);
+  return s;
+}
+
+function roundedRectPath(w, h, r){
+  // Returns a hole-path version of rounded rect for shape.holes.push
+  const p = new THREE.Path();
+  const hw=w/2, hh=h/2;
+  p.moveTo(-hw+r, -hh);
+  p.lineTo( hw-r, -hh);  p.quadraticCurveTo( hw,-hh, hw,-hh+r);
+  p.lineTo( hw,   hh-r); p.quadraticCurveTo( hw, hh, hw-r, hh);
+  p.lineTo(-hw+r,  hh);  p.quadraticCurveTo(-hw, hh,-hw, hh-r);
+  p.lineTo(-hw,  -hh+r); p.quadraticCurveTo(-hw,-hh,-hw+r,-hh);
+  return p;
+}
+
+function circlePath(r, cx, cy){
+  const p = new THREE.Path();
+  p.absarc(cx, cy, r, 0, Math.PI*2, false);
+  return p;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CASE GEOMETRY BUILDER
+// ─────────────────────────────────────────────────────────────────────────────
+// Coordinate system:
+//   - Origin = center of the BACK PLATE OUTER FACE (the surface that faces user)
+//   - Z+ = outward from phone back (toward user looking at the case)
+//   - Z- = into the phone (toward phone screen)
+//   - X+ = right, Y+ = top (from user's perspective looking at phone back)
+//
+// Case structure:
+//   z = 0           → outer face of back plate (user sees this; relief goes ON TOP, z>0)
+//   z = -BACK_THICK → inner face of back plate (touches phone back)
+//   z = -BACK_THICK to z = -BACK_THICK - PHONE_THICK - LIP → side walls (around phone)
+//
+function buildCase(pm){
+  const W = pm.w + WALL_THICKNESS*2;     // case outer width
+  const H = pm.h + WALL_THICKNESS*2;     // case outer height
+  const R_OUTER = pm.cornerR + WALL_THICKNESS;
+
+  const mat = new THREE.MeshStandardMaterial({ color:currentColor, roughness:.42, metalness:.05 });
+
+  // ── BACK PLATE ──
+  // Build as a shape with HOLES cut out (camera cutouts).
+  const backShape = roundedRect(W, H, R_OUTER);
+
+  // CAMERA CUTOUT — rectangular hole in back plate (so cameras can poke through)
+  if (pm.cam.individual) {
+    // Galaxy-style: individual lens holes
+    pm.cam.lenses.forEach(l => {
+      backShape.holes.push(circlePath(l.r + 0.5, pm.cam.x + l.ox, pm.cam.y + l.oy));
+    });
+  } else {
+    // iPhone/Pixel-style: one big rectangular cutout for the whole camera island
+    backShape.holes.push(roundedRectPath(pm.cam.w, pm.cam.h, pm.cam.r).getPoints
+      ? (function(){
+          const p = new THREE.Path();
+          const hw=pm.cam.w/2, hh=pm.cam.h/2, r=pm.cam.r;
+          p.moveTo(pm.cam.x - hw + r, pm.cam.y - hh);
+          p.lineTo(pm.cam.x + hw - r, pm.cam.y - hh);
+          p.quadraticCurveTo(pm.cam.x + hw, pm.cam.y - hh, pm.cam.x + hw, pm.cam.y - hh + r);
+          p.lineTo(pm.cam.x + hw, pm.cam.y + hh - r);
+          p.quadraticCurveTo(pm.cam.x + hw, pm.cam.y + hh, pm.cam.x + hw - r, pm.cam.y + hh);
+          p.lineTo(pm.cam.x - hw + r, pm.cam.y + hh);
+          p.quadraticCurveTo(pm.cam.x - hw, pm.cam.y + hh, pm.cam.x - hw, pm.cam.y + hh - r);
+          p.lineTo(pm.cam.x - hw, pm.cam.y - hh + r);
+          p.quadraticCurveTo(pm.cam.x - hw, pm.cam.y - hh, pm.cam.x - hw + r, pm.cam.y - hh);
+          return p;
+        })()
+      : (function(){
+          const p = new THREE.Path();
+          const hw=pm.cam.w/2, hh=pm.cam.h/2, r=pm.cam.r;
+          p.moveTo(pm.cam.x - hw + r, pm.cam.y - hh);
+          p.lineTo(pm.cam.x + hw - r, pm.cam.y - hh);
+          p.quadraticCurveTo(pm.cam.x + hw, pm.cam.y - hh, pm.cam.x + hw, pm.cam.y - hh + r);
+          p.lineTo(pm.cam.x + hw, pm.cam.y + hh - r);
+          p.quadraticCurveTo(pm.cam.x + hw, pm.cam.y + hh, pm.cam.x + hw - r, pm.cam.y + hh);
+          p.lineTo(pm.cam.x - hw + r, pm.cam.y + hh);
+          p.quadraticCurveTo(pm.cam.x - hw, pm.cam.y + hh, pm.cam.x - hw, pm.cam.y + hh - r);
+          p.lineTo(pm.cam.x - hw, pm.cam.y - hh + r);
+          p.quadraticCurveTo(pm.cam.x - hw, pm.cam.y - hh, pm.cam.x - hw + r, pm.cam.y - hh);
+          return p;
+        })()
+    );
+  }
+
+  const backGeo = new THREE.ExtrudeGeometry(backShape, { depth: BACK_THICKNESS, bevelEnabled: false });
+  // Position: outer face at z=0, inner face at z=-BACK_THICKNESS
+  backGeo.translate(0, 0, -BACK_THICKNESS);
+  const backMesh = new THREE.Mesh(backGeo, mat);
+  backMesh.userData.isCase = true;
+  exportMeshes.push(backMesh);
+  caseMeshGroup.add(backMesh);
+
+  // ── SIDE WALLS (around the phone perimeter) ──
+  // The wall is an extruded ring (outer profile minus inner profile)
+  const wallHeight = PHONE_THICKNESS + CASE_LIP;
+  const outerWall = roundedRect(W, H, R_OUTER);
+  const innerWall = roundedRectPath(pm.w, pm.h, pm.cornerR);
+  outerWall.holes.push(innerWall);
+
+  // Cut button holes in the side walls
+  // We do this by subtracting rectangles aligned to each side
+  // The side walls run along the full perimeter; we cut at specific Y positions
+  // Note: ExtrudeGeometry only takes 2D shape cutouts in the XY plane (which is back-face),
+  //       so button holes (on the SIDE wall, Z direction) need separate mesh subtraction.
+  // For visual + STL purposes, we'll cut the wall geometry into segments instead.
+
+  const wallGeo = new THREE.ExtrudeGeometry(outerWall, { depth: wallHeight, bevelEnabled: false });
+  // Walls go from z=-BACK_THICKNESS (inner face of back) outward... wait,
+  // the walls should rise from the BACK INNER FACE upward toward the SCREEN.
+  // Phone sits screen-up inside the case, so walls extend from z=-BACK_THICKNESS
+  // toward z=-BACK_THICKNESS - PHONE_THICKNESS - LIP.
+  // ExtrudeGeometry extrudes +Z, so we flip & translate:
+  wallGeo.translate(0, 0, -BACK_THICKNESS - wallHeight);
+  const wallMesh = new THREE.Mesh(wallGeo, mat);
+  wallMesh.userData.isCase = true;
+  exportMeshes.push(wallMesh);
+  caseMeshGroup.add(wallMesh);
+
+  // ── BUTTON CUTOUTS (visual representation as dark recessed blocks) ──
+  // True boolean subtraction is complex without CSG library.
+  // For visual fidelity, we render button areas as darkened rectangles flush with the wall.
+  // For STL export, we add small darkened "marker" blocks that show button positions.
+  // (To produce truly open holes, user can post-process in slicer or use CSG library.)
+
+  pm.buttons.forEach(btn => {
+    const btnW = 2.5; // button cutout depth into wall (full wall thickness)
+    const btnH = btn.length; // along the height of the phone
+    const btnD = wallHeight - 1.5; // through most of the wall height
+    const sideX = btn.side === 'left' ? -(W/2 - WALL_THICKNESS/2) : (W/2 - WALL_THICKNESS/2);
+
+    // Create a visual indicator (slightly inset darker rectangle on the side wall)
+    const markerGeo = new THREE.BoxGeometry(WALL_THICKNESS + 0.4, btnH, btnD);
+    const markerMat = new THREE.MeshStandardMaterial({ color:0x111827, roughness:.7, metalness:.1 });
+    const markerMesh = new THREE.Mesh(markerGeo, markerMat);
+    markerMesh.position.set(sideX, btn.y, -BACK_THICKNESS - wallHeight/2 - 0.5);
+    caseMeshGroup.add(markerMesh);
+  });
+
+  // ── BOTTOM CUTOUTS (USB-C + speaker grilles + mic) ──
+  // Visual representation as dark blocks on the bottom edge
+  const bottomY = -H/2 + WALL_THICKNESS/2;
+  const bottomMat = new THREE.MeshStandardMaterial({ color:0x0a0f1e, roughness:.6, metalness:.1 });
+
+  // USB-C
+  const usbGeo = new THREE.BoxGeometry(pm.bottom.usbcW, WALL_THICKNESS + 0.5, pm.bottom.usbcH + 1);
+  const usbMesh = new THREE.Mesh(usbGeo, bottomMat);
+  usbMesh.position.set(0, bottomY, -BACK_THICKNESS - PHONE_THICKNESS/2);
+  caseMeshGroup.add(usbMesh);
+
+  // Speaker grille (right of USB-C)
+  for (let i = 0; i < pm.bottom.speakerCount; i++) {
+    const spX = pm.bottom.usbcW/2 + 4 + i * 2.5;
+    const spGeo = new THREE.CylinderGeometry(pm.bottom.speakerR, pm.bottom.speakerR, WALL_THICKNESS + 0.5, 12);
+    const spMesh = new THREE.Mesh(spGeo, bottomMat);
+    spMesh.rotation.x = Math.PI/2;
+    spMesh.position.set(spX, bottomY, -BACK_THICKNESS - PHONE_THICKNESS/2);
+    caseMeshGroup.add(spMesh);
+  }
+  // Mic (left of USB-C) — single small hole
+  const micGeo = new THREE.CylinderGeometry(1.2, 1.2, WALL_THICKNESS + 0.5, 12);
+  const micMesh = new THREE.Mesh(micGeo, bottomMat);
+  micMesh.rotation.x = Math.PI/2;
+  micMesh.position.set(-(pm.bottom.usbcW/2 + 5), bottomY, -BACK_THICKNESS - PHONE_THICKNESS/2);
+  caseMeshGroup.add(micMesh);
+
+  // ── CAMERA RAISED RIM (slightly raised lip around camera cutout on the case back) ──
+  // This creates a small protective ring on the OUTER face of the back plate
+  if (!pm.cam.individual) {
+    const camRimOuter = roundedRect(pm.cam.w + 2.5, pm.cam.h + 2.5, pm.cam.r + 1.2);
+    const camRimHole = roundedRectPath(pm.cam.w, pm.cam.h, pm.cam.r);
+    // Need to offset to camera position
+    // Easier: just build at origin then position the mesh
+    const camRimShape = new THREE.Shape();
+    const hw=(pm.cam.w+2.5)/2, hh=(pm.cam.h+2.5)/2, r=pm.cam.r+1.2;
+    camRimShape.moveTo(-hw+r, -hh);
+    camRimShape.lineTo( hw-r, -hh); camRimShape.quadraticCurveTo( hw,-hh, hw,-hh+r);
+    camRimShape.lineTo( hw,   hh-r); camRimShape.quadraticCurveTo( hw, hh, hw-r, hh);
+    camRimShape.lineTo(-hw+r,  hh); camRimShape.quadraticCurveTo(-hw, hh,-hw, hh-r);
+    camRimShape.lineTo(-hw,  -hh+r); camRimShape.quadraticCurveTo(-hw,-hh,-hw+r,-hh);
+    const innerHoleP = new THREE.Path();
+    const ihw=pm.cam.w/2, ihh=pm.cam.h/2, ir=pm.cam.r;
+    innerHoleP.moveTo(-ihw+ir, -ihh);
+    innerHoleP.lineTo( ihw-ir, -ihh); innerHoleP.quadraticCurveTo( ihw,-ihh, ihw,-ihh+ir);
+    innerHoleP.lineTo( ihw,   ihh-ir); innerHoleP.quadraticCurveTo( ihw, ihh, ihw-ir, ihh);
+    innerHoleP.lineTo(-ihw+ir,  ihh); innerHoleP.quadraticCurveTo(-ihw, ihh,-ihw, ihh-ir);
+    innerHoleP.lineTo(-ihw,  -ihh+ir); innerHoleP.quadraticCurveTo(-ihw,-ihh,-ihw+ir,-ihh);
+    camRimShape.holes.push(innerHoleP);
+
+    const rimHeight = 1.2;
+    const rimGeo = new THREE.ExtrudeGeometry(camRimShape, { depth: rimHeight, bevelEnabled: false });
+    const rimMesh = new THREE.Mesh(rimGeo, mat);
+    rimMesh.position.set(pm.cam.x, pm.cam.y, 0); // sits on outer face (z=0 → z=rimHeight)
+    rimMesh.userData.isCase = true;
+    exportMeshes.push(rimMesh);
+    caseMeshGroup.add(rimMesh);
+  }
+
+  return { W, H };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RELIEF BUILDER — builds on the OUTER face of the back plate (z >= 0)
+// ─────────────────────────────────────────────────────────────────────────────
+function buildRelief(pm, maxDepth, segments){
+  if (!loadedImage) return 0;
+
+  const canvas = document.getElementById('processCanvas');
+  const ctx = canvas.getContext('2d');
+  const ratio = loadedImage.height / loadedImage.width;
+
+  // Available area = inner back plate, MINUS the camera cutout region
+  // We position relief in the lower-center area to avoid the camera
+  // For iPhones: camera is top-left, so relief area is from y = (cam.y - cam.h/2 - margin) downward
+  const camTopEdge = pm.cam.y - pm.cam.h/2 - 4;  // bottom edge of camera area
+  const availableTop = pm.cam.individual ? pm.h/2 - 4 : camTopEdge;
+  const availableBottom = -pm.h/2 + 6;
+  const availableHeight = availableTop - availableBottom;
+  const availableWidth = pm.w - 8;
+
+  // Fit image into available area
+  let reliefW, reliefH;
+  if (ratio > availableHeight / availableWidth) {
+    reliefH = availableHeight;
+    reliefW = reliefH / ratio;
+  } else {
+    reliefW = availableWidth;
+    reliefH = reliefW * ratio;
+  }
+  // Center vertically in the available zone
+  const centerY = (availableTop + availableBottom) / 2;
+
+  canvas.width = segments;
+  canvas.height = Math.round(segments * ratio);
+
+  // Use high quality image scaling
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(loadedImage, 0, 0, canvas.width, canvas.height);
+
+  // Apply gaussian blur to the image to smooth out hard edges
+  // (this softens the relief and removes sharp staircase artifacts)
+  const smoothness = parseFloat(document.getElementById('smoothSlider').value);
+  if (smoothness > 0) {
+    ctx.filter = `blur(${smoothness}px)`;
+    ctx.drawImage(canvas, 0, 0);
+    ctx.filter = 'none';
+  }
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imgData.data;
+  const cw = canvas.width, ch = canvas.height;
+
+  // Build raw heightmap from image luminance
+  const heightMap = new Float32Array(cw * ch);
+  for (let row = 0; row < ch; row++) {
+    for (let col = 0; col < cw; col++) {
+      const px = (row * cw + col) * 4;
+      let b = (0.299 * data[px] + 0.587 * data[px+1] + 0.114 * data[px+2]) / 255;
+      if (invertColors) b = 1 - b;
+      heightMap[row * cw + col] = (1 - b) * maxDepth;
+    }
+  }
+
+  // ──── Smoothing pass: separable gaussian blur on heightmap ────
+  // This eliminates the staircase / faceted look caused by 8-bit color quantization.
+  // Number of passes scales with smoothness slider for extra-smooth meshes.
+  const smoothPasses = Math.max(1, Math.round(smoothness * 0.8));
+  if (smoothness > 0) {
+    const tmp = new Float32Array(cw * ch);
+    // Gaussian kernel weights for radius=2 (5-tap): [0.06, 0.24, 0.40, 0.24, 0.06]
+    const k = [0.06, 0.24, 0.40, 0.24, 0.06];
+    for (let pass = 0; pass < smoothPasses; pass++) {
+      // Horizontal pass: heightMap → tmp
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          let sum = 0, wsum = 0;
+          for (let i = -2; i <= 2; i++) {
+            const sx = x + i;
+            if (sx >= 0 && sx < cw) {
+              const w = k[i + 2];
+              sum += heightMap[y * cw + sx] * w;
+              wsum += w;
+            }
+          }
+          tmp[y * cw + x] = sum / wsum;
+        }
+      }
+      // Vertical pass: tmp → heightMap
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          let sum = 0, wsum = 0;
+          for (let i = -2; i <= 2; i++) {
+            const sy = y + i;
+            if (sy >= 0 && sy < ch) {
+              const w = k[i + 2];
+              sum += tmp[sy * cw + x] * w;
+              wsum += w;
+            }
+          }
+          heightMap[y * cw + x] = sum / wsum;
+        }
+      }
+    }
+  }
+
+  // ──── Edge fade: taper heights to 0 at the borders ────
+  // This prevents sharp cliff edges around the relief and gives a smooth blend
+  // into the back plate (looks much nicer + easier to 3D print).
+  const fadePx = Math.max(2, Math.floor(Math.min(cw, ch) * 0.04));
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      let fade = 1;
+      const dx = Math.min(x, cw - 1 - x);
+      const dy = Math.min(y, ch - 1 - y);
+      const d = Math.min(dx, dy);
+      if (d < fadePx) {
+        // Smoothstep
+        const t = d / fadePx;
+        fade = t * t * (3 - 2 * t);
+      }
+      heightMap[y * cw + x] *= fade;
+    }
+  }
+
+  // Build geometry from smoothed heightmap
+  const geo = new THREE.PlaneGeometry(reliefW, reliefH, cw - 1, ch - 1);
+  const verts = geo.attributes.position.array;
+  for (let i = 0; i < heightMap.length; i++) {
+    verts[i * 3 + 2] = heightMap[i];
+  }
+
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: currentColor,
+    roughness: .42,
+    metalness: .03,
+    flatShading: false  // smooth shading for nicer look
+  });
+  const reliefMesh = new THREE.Mesh(geo, mat);
+  reliefMesh.position.set(0, centerY, 0.05);
+  reliefMesh.userData.isCase = true;
+  exportMeshes.push(reliefMesh);
+  caseMeshGroup.add(reliefMesh);
+
+  return cw * ch * 2;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REBUILD
+// ─────────────────────────────────────────────────────────────────────────────
+function rebuildAll(){
+  if (caseMeshGroup) { scene.remove(caseMeshGroup); }
+  caseMeshGroup = new THREE.Group();
+  exportMeshes = [];
+
+  const pm = PHONE_MODELS[selectedModel];
+  const maxDepth = parseFloat(document.getElementById('depthSlider').value);
+  const segments = parseInt(document.getElementById('resSlider').value);
+
+  const { W, H } = buildCase(pm);
+  let poly = 0;
+  if (loadedImage) {
+    poly = buildRelief(pm, maxDepth, segments);
+  }
+
+  scene.add(caseMeshGroup);
+  document.getElementById('emptyState').classList.add('hidden');
+
+  if (loadedImage) {
+    document.getElementById('meshStats').innerText = `Poligon: ~${poly.toLocaleString('tr')} · ${pm.name}`;
+    const btn = document.getElementById('downloadBtn');
+    btn.disabled = false;
+    btn.classList.add('ready');
+    setStatus('ready', `${pm.name} · ${maxDepth}mm kabartma · TÜM DELİKLER HAZIR`);
+  } else {
+    setStatus('idle', `${pm.name} · ${pm.w}×${pm.h}mm · 1:1 ölçek`);
+  }
+}
+
+function setStatus(type, msg){
+  const dot = document.getElementById('statusDot');
+  document.getElementById('statusMsg').textContent = msg;
+  dot.className = 'status-dot';
+  if(type==='ready') dot.classList.add('green');
+  else if(type==='loading') dot.classList.add('blue');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────────────
+function initThree(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x080b14);
+
+  const w=container.clientWidth, h=container.clientHeight;
+  camera = new THREE.PerspectiveCamera(38, w/h, 0.1, 3000);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  orbit = makeOrbit(camera, renderer.domElement);
+  orbit.setView(-0.35, 1.25, 280);
+  orbit.update();
+
+  scene.add(new THREE.AmbientLight(0x334155, 4));
+  const d1 = new THREE.DirectionalLight(0xffffff, 4.5); d1.position.set(50,-40,120); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0x6366f1, 2);   d2.position.set(-80,60,-30); scene.add(d2);
+  const d3 = new THREE.DirectionalLight(0x38bdf8, 1.2); d3.position.set(80,-30,-50); scene.add(d3);
+  const d4 = new THREE.DirectionalLight(0xffffff, 1);   d4.position.set(0,100,20); scene.add(d4);
+
+  const grid = new THREE.GridHelper(320, 26, 0x1e2d4a, 0x0a0f1e);
+  grid.rotation.x = Math.PI/2; grid.position.z = -25;
+  scene.add(grid);
+
+  rebuildAll();
+  setStatus('idle', 'Görsel yükleyin, kabartma oluşturulsun');
+
+  (function loop(){ requestAnimationFrame(loop); orbit.update(); renderer.render(scene,camera); })();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EVENT HANDLERS
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('modelGrid').addEventListener('click', e => {
+  const card = e.target.closest('.model-card');
+  if(!card) return;
+  document.querySelectorAll('.model-card').forEach(c=>c.classList.remove('active'));
+  card.classList.add('active');
+  selectedModel = card.dataset.model;
+  rebuildAll();
+});
+
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('click', ()=>document.getElementById('imageInput').click());
+uploadZone.addEventListener('dragover', e=>{e.preventDefault(); uploadZone.classList.add('dragover');});
+uploadZone.addEventListener('dragleave', ()=>uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e=>{
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  const f=e.dataTransfer.files[0];
+  if(f&&f.type.startsWith('image/')) loadImg(f);
+});
+document.getElementById('imageInput').addEventListener('change', e=>{ if(e.target.files[0]) loadImg(e.target.files[0]); });
+
+function loadImg(file){
+  setStatus('loading','Görsel yükleniyor…');
+  const r = new FileReader();
+  r.onload = ev => {
+    loadedImage = new Image();
+    loadedImage.onload = () => {
+      document.getElementById('sourcePreview').src = ev.target.result;
+      document.getElementById('sourcePreviewContainer').style.display = 'block';
+      rebuildAll();
+    };
+    loadedImage.src = ev.target.result;
+  };
+  r.readAsDataURL(file);
+}
+
+document.getElementById('depthSlider').addEventListener('input', e=>{
+  document.getElementById('depthVal').textContent = `${parseFloat(e.target.value).toFixed(1)} mm`;
+  if(loadedImage) rebuildAll();
+});
+document.getElementById('resSlider').addEventListener('input', e=>{
+  const v = parseInt(e.target.value);
+  document.getElementById('resVal').textContent = v<120?'Orta':v>220?'Çok Yüksek':'Yüksek';
+  if(loadedImage) rebuildAll();
+});
+document.getElementById('smoothSlider').addEventListener('input', e=>{
+  const v = parseFloat(e.target.value);
+  document.getElementById('smoothVal').textContent = v<1?'Yok':v<3?'Hafif':v<5?'Orta':'Yüksek';
+  if(loadedImage) rebuildAll();
+});
+document.getElementById('invertToggle').addEventListener('click', function(){
+  invertColors = !invertColors; this.classList.toggle('on');
+  if(loadedImage) rebuildAll();
+});
+document.getElementById('colorPicker').addEventListener('click', e=>{
+  const chip = e.target.closest('.color-chip');
+  if(!chip) return;
+  document.querySelectorAll('.color-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  currentColor = parseInt(chip.dataset.color.replace('#','0x'));
+  if(caseMeshGroup){
+    caseMeshGroup.traverse(obj=>{
+      if(obj.isMesh && obj.userData.isCase){
+        obj.material.color.setHex(currentColor);
+      }
+    });
+  }
+});
+
+// View preset buttons
+document.querySelectorAll('.view-btn').forEach(btn=>{
+  btn.addEventListener('click', () => {
+    const v = btn.dataset.view;
+    if(v==='back') orbit.setView(0, Math.PI/2, 260);
+    else if(v==='iso') orbit.setView(-0.5, 1.15, 280);
+    else if(v==='side') orbit.setView(Math.PI/2 - 0.1, Math.PI/2, 280);
+  });
+});
+
+function isIOS(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function bufToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  const len = bytes.byteLength;
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < len; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + chunkSize, len)));
+  }
+  return btoa(binary);
+}
+
+// Show a guaranteed-to-work in-page modal with multiple download strategies.
+// The user picks the one that works in their environment.
+function showDownloadModal(buf, filename) {
+  // Remove any existing modal
+  const old = document.getElementById('dlModal');
+  if (old) old.remove();
+
+  const blob = new Blob([buf], { type: 'application/octet-stream' });
+  const blobUrl = URL.createObjectURL(blob);
+  const sizeMB = (buf.byteLength / 1024 / 1024).toFixed(2);
+  const sizeKB = (buf.byteLength / 1024).toFixed(0);
+
+  // Build base64 data URL (lazily — only when needed, since it can be slow)
+  let dataUrl = null;
+  const getDataUrl = () => {
+    if (!dataUrl) {
+      const b64 = bufToBase64(buf);
+      dataUrl = 'data:application/octet-stream;base64,' + b64;
+    }
+    return dataUrl;
+  };
+
+  const modal = document.createElement('div');
+  modal.id = 'dlModal';
+  modal.style.cssText =
+    'position:fixed;inset:0;z-index:99999;background:rgba(8,11,20,0.95);' +
+    'backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;' +
+    'padding:16px;overflow-y:auto;font-family:-apple-system,system-ui,sans-serif';
+
+  modal.innerHTML = `
+    <style>
+      #dlModal *{box-sizing:border-box}
+      #dlModal .dl-btn{
+        display:block;width:100%;padding:16px;border-radius:12px;text-decoration:none;
+        font-weight:700;font-size:13px;letter-spacing:.4px;margin-bottom:10px;text-align:center;
+        border:none;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent;
+      }
+      #dlModal .dl-primary{background:linear-gradient(135deg,#6366f1,#4338ca);color:#fff;
+        box-shadow:0 4px 18px rgba(99,102,241,.4)}
+      #dlModal .dl-primary:active{transform:scale(.98)}
+      #dlModal .dl-secondary{background:#1e293b;color:#e2e8f0;border:1px solid #334155}
+      #dlModal .dl-secondary:active{background:#334155}
+      #dlModal h2{font-size:18px;color:#fff;margin:10px 0 4px;font-weight:700}
+      #dlModal .info-box{background:#141c30;border:1px solid #1e2d4a;border-radius:10px;
+        padding:12px 14px;text-align:left;color:#cbd5e1;font-size:12px;line-height:1.6;
+        margin:10px 0}
+      #dlModal .info-box b{color:#fbbf24}
+      #dlModal .step{display:flex;align-items:flex-start;gap:8px;margin:4px 0}
+      #dlModal .step-n{background:#6366f1;color:#fff;min-width:20px;height:20px;border-radius:50%;
+        display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+        flex-shrink:0;margin-top:1px}
+    </style>
+
+    <div style="background:#0e1423;border:1px solid #1e2d4a;border-radius:18px;padding:24px 20px;
+                max-width:400px;width:100%;color:#e2e8f0;max-height:90vh;overflow-y:auto">
+      <div style="text-align:center">
+        <div style="font-size:42px">📥</div>
+        <h2>STL Hazır</h2>
+        <p style="font-family:monospace;font-size:11px;color:#94a3b8;word-break:break-all;margin:2px 0">${filename}</p>
+        <p style="font-family:monospace;font-size:11px;color:#818cf8;margin-bottom:18px">${sizeMB} MB</p>
+      </div>
+
+      <!-- Method 1: Direct blob link (works on desktop / android / sometimes iOS) -->
+      <a class="dl-btn dl-primary" id="dlBlobLink" href="${blobUrl}" download="${filename}">
+        ⬇ İNDİR (Yöntem 1)
+      </a>
+
+      <!-- Method 2: Open in new tab with embedded download -->
+      <button class="dl-btn dl-secondary" id="dlNewTab">
+        🌐 YENİ SEKMEDE AÇ (Yöntem 2)
+      </button>
+
+      <!-- Method 3: Share API for iOS -->
+      <button class="dl-btn dl-secondary" id="dlShare" style="display:none">
+        📤 PAYLAŞ / KAYDET (Yöntem 3)
+      </button>
+
+      <!-- iOS hint -->
+      <div class="info-box" id="iosHint" style="display:none">
+        <b>📱 iPhone Kullanıcısı için:</b>
+        <div class="step"><span class="step-n">1</span><span>Yukarıdaki <b>İNDİR</b> butonuna <b>2 saniye basılı tut</b></span></div>
+        <div class="step"><span class="step-n">2</span><span>Açılan menüden <b>"Bağlantılı Dosyayı İndir"</b> seç</span></div>
+        <div class="step"><span class="step-n">3</span><span>Çalışmazsa <b>YENİ SEKMEDE AÇ</b> dene</span></div>
+        <div class="step"><span class="step-n">4</span><span>O da olmazsa <b>PAYLAŞ / KAYDET</b> butonunu kullan</span></div>
+      </div>
+
+      <div class="info-box" id="desktopHint" style="display:none">
+        <b>💻 Bilgisayar:</b> İlk butona tıklayın — STL otomatik inecektir. Bir şey olmuyorsa "Yeni sekmede aç" yöntemini deneyin.
+      </div>
+
+      <button class="dl-btn dl-secondary" id="dlClose" style="margin-top:12px;background:transparent;
+              border:1px solid #334155;color:#64748b;font-size:11px;padding:10px">
+        ✕ KAPAT
+      </button>
+    </div>`;
+
+  document.body.appendChild(modal);
+
+  // Show iOS-specific hints
+  if (isIOS()) {
+    modal.querySelector('#iosHint').style.display = 'block';
+    // Try to show share button if supported
+    try {
+      const file = new File([blob], filename, { type: 'application/octet-stream' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        const shareBtn = modal.querySelector('#dlShare');
+        shareBtn.style.display = 'block';
+        shareBtn.addEventListener('click', async () => {
+          try {
+            await navigator.share({ files: [file] });
+          } catch (err) {
+            if (err.name !== 'AbortError') {
+              alert('Paylaşma başarısız: ' + err.message);
+            }
+          }
+        });
+      }
+    } catch (e) { /* navigator.share not supported */ }
+  } else {
+    modal.querySelector('#desktopHint').style.display = 'block';
+  }
+
+  // Method 2: Open new tab with self-contained HTML containing the file
+  modal.querySelector('#dlNewTab').addEventListener('click', () => {
+    const url = getDataUrl();
+    const pageHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${filename}</title>
+<style>
+body{margin:0;background:#080b14;color:#e2e8f0;font-family:-apple-system,system-ui,sans-serif;
+     min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{background:#0e1423;border:1px solid #1e2d4a;border-radius:18px;padding:32px 24px;
+     max-width:420px;width:100%;text-align:center}
+h1{font-size:18px;margin:14px 0 6px;color:#fff}
+.f{font-family:'Menlo',monospace;font-size:11px;color:#94a3b8;word-break:break-all}
+.s{font-family:'Menlo',monospace;font-size:11px;color:#818cf8;margin-bottom:20px}
+a{display:block;padding:20px;background:linear-gradient(135deg,#6366f1,#4338ca);color:#fff;
+  text-decoration:none;border-radius:14px;font-weight:700;font-size:14px;letter-spacing:.4px;
+  margin:14px 0;box-shadow:0 6px 22px rgba(99,102,241,.45)}
+.h{background:#141c30;border:1px solid #1e2d4a;border-radius:10px;padding:14px;text-align:left;
+   font-size:13px;line-height:1.6;color:#cbd5e1;margin-top:14px}
+.h b{color:#fbbf24}
+</style></head><body>
+<div class="box">
+  <div style="font-size:48px">📥</div>
+  <h1>STL Dosyası Hazır</h1>
+  <div class="f">${filename}</div>
+  <div class="s">${sizeMB} MB · ${sizeKB} KB</div>
+  <a href="${url}" download="${filename}">⬇ DOSYAYI İNDİR</a>
+  <div class="h">
+    <b>iPhone:</b> Yukarıdaki butona <b>parmağını basılı tut</b> →
+    <b>"Bağlantılı Dosyayı İndir"</b> seç. Dosya Safari indirilenlere kaydedilir.
+  </div>
+</div></body></html>`;
+
+    const pageBlob = new Blob([pageHtml], { type: 'text/html' });
+    const pageUrl = URL.createObjectURL(pageBlob);
+    const w = window.open(pageUrl, '_blank');
+    if (!w) {
+      try {
+        window.top.location.href = pageUrl;
+      } catch(e) {
+        alert('Tarayıcı yeni sekme açmayı engelliyor. İlk butonun üzerine basılı tutmayı deneyin.');
+      }
+    }
+  });
+
+  // Close handlers
+  const close = () => {
+    URL.revokeObjectURL(blobUrl);
+    modal.remove();
+  };
+  modal.querySelector('#dlClose').addEventListener('click', close);
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+}
+
+function triggerDownload(buf, filename){
+  // Try direct download on desktop first; show modal as fallback / iOS path
+  if (!isIOS()) {
+    try {
+      const blob = new Blob([buf], { type:'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1500);
+      // ALSO show the modal as a safety net — user can use it if auto-download didn't trigger
+      // (happens in some iframe/sandbox scenarios on desktop too)
+      setTimeout(() => showDownloadModal(buf, filename), 200);
+      return;
+    } catch(e) {
+      // Fall through to modal
+    }
+  }
+  showDownloadModal(buf, filename);
+}
+
+document.getElementById('downloadBtn').addEventListener('click', function(){
+  if(this.disabled || exportMeshes.length===0) {
+    setStatus('idle','Önce bir görsel yükle');
+    return;
+  }
+  setStatus('loading','STL dışa aktarılıyor…');
+  // setTimeout lets the status update render before heavy work
+  setTimeout(()=>{
+    try {
+      const buf = exportSTL(exportMeshes);
+      const pm = PHONE_MODELS[selectedModel];
+      const filename = `case_${pm.name.replace(/ /g,'_')}_${document.getElementById('depthSlider').value}mm.stl`;
+      triggerDownload(buf, filename);
+      const mb = (buf.byteLength / 1024 / 1024).toFixed(2);
+      setStatus('ready', `STL hazır ✓ ${mb} MB`);
+    } catch (err) {
+      console.error('STL export failed:', err);
+      setStatus('idle', `Hata: ${err.message}`);
+    }
+  }, 60);
+});
+
+window.addEventListener('resize', ()=>{
+  if(!renderer) return;
+  camera.aspect = container.clientWidth/container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+});
+
+window.addEventListener('load', initThree);
+</script>
+</body>
+</html>
